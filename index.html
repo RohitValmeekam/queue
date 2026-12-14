@@ -94,6 +94,7 @@ li.now .tag{color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,va
 body.sorting #queue li:not(.dragging){opacity:.3;transition:opacity .15s}
 body.sorting li:not(.now):hover{background:none}
 li.dragging{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--accent)}
+li.day{height:28px;padding:10px 8px 0;font-size:11px;font-weight:600;color:var(--faint);background:none}
 li.empty{height:auto;padding:40px 0;justify-content:center;color:var(--faint);background:none}
 .handle{position:relative;flex:none;width:22px;height:22px;color:var(--faint)}
 .handle>*{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .1s}
@@ -757,9 +758,10 @@ function row(t, i) {
 
 function render() {
   const focused = document.activeElement?.closest?.('li[data-id]')?.dataset.id;
-  const queue = tasks.filter(t => !isClosed(t)), done = tasks.filter(isClosed).reverse();
+  const queue = tasks.filter(t => !isClosed(t));
+  const done = tasks.filter(isClosed).reverse().sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0));
   q.innerHTML = queue.map(row).join('') || '<li class="empty">Queue is empty. Add what you\'re working on.</li>';
-  $('#done').innerHTML = done.map(t => row(t, -1)).join('');
+  $('#done').innerHTML = closedByDay(done);
   $('#queueCount').textContent = queue.length || '';
   $('#doneCount').textContent = done.length;
   $('#doneSection').hidden = !done.length;
@@ -773,6 +775,20 @@ function render() {
 }
 
 // Position numbers and Now/Next follow DOM order, so they update live while dragging.
+// Closed list grouped under Today, Yesterday, then dates; tasks closed before close times were saved go under Earlier.
+function closedDayLabel(closedAt) {
+  if (!closedAt) return 'Earlier';
+  const today = new Date(), day = isoDate(new Date(closedAt));
+  if (day === isoDate(today)) return 'Today';
+  if (day === isoDate(addDays(today, -1))) return 'Yesterday';
+  return formatDate(new Date(closedAt), LONG_DATE);
+}
+function closedByDay(done) {
+  const groups = Map.groupBy(done, t => closedDayLabel(t.closedAt));
+  return [...groups].map(([label, group]) =>
+    `<li class="day">${label} · ${group.length}</li>${group.map(t => row(t, -1)).join('')}`).join('');
+}
+
 function decorate() {
   q.querySelectorAll('li[data-id]').forEach((li, i) => {
     li.querySelector('.num').textContent = i + 1;
@@ -809,7 +825,11 @@ function setStatus(id, status) {
 function applyStatus(t, status) {
   const crossing = isClosed(t) !== CLOSED.includes(status);
   t.status = status;
-  if (crossing) { tasks = tasks.filter(x => x !== t); tasks.push(t); } // re-queued items go to the back
+  if (!crossing) return;
+  if (CLOSED.includes(status)) t.closedAt = Date.now();
+  else delete t.closedAt;
+  tasks = tasks.filter(x => x !== t);
+  tasks.push(t); // re-queued items go to the back
 }
 function reorder(ids) {
   const byId = new Map(tasks.map(t => [t.id, t]));
