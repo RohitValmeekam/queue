@@ -10,7 +10,7 @@
   color-scheme:light;--font:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;
   --shadow:0 12px 32px rgba(20,20,40,.14),0 1px 3px rgba(20,20,40,.08);
   --backlog:#a0a0aa;--todo:#7e7e89;--design:#c26bdc;--progress:#e0a800;--done:#30a46c;
-  --review:#2f80ed;--paused:#d9822b;--blocked:#e5484d;--canceled:#9a9aa5;
+  --dev:#8b5cf6;--review:#2f80ed;--prodtest:#0d9488;--canceled:#9a9aa5;
 }
 [data-theme=queue]{
   --bg:#fbfbfc;--surface:#fff;--hover:#f0f0f3;--line:#e6e6eb;--text:#1d1d22;--muted:#6e6e79;--faint:#a3a3ad;
@@ -19,15 +19,15 @@
 /* Palettes below are BisprBlow's (Sources/BisprBlow/UI/Theme.swift): paper, dusk, world, carnival. */
 [data-theme=light],[data-theme=system]{
   --bg:#fdfdfb;--surface:#fff;--hover:#f4f5f1;--line:#d7dcda;--text:#2d2d2d;--muted:#5c5c5c;--faint:#8c8c8c;
-  --accent:#1fa2ff;--tint:rgba(31,162,255,.10);--danger:#ef4444;--done:#15803d;--blocked:#ef4444;
+  --accent:#1fa2ff;--tint:rgba(31,162,255,.10);--danger:#ef4444;--done:#15803d;
 }
 [data-theme=world]{
   --bg:#fbf8ff;--surface:#fff;--hover:#f0eafd;--line:#ddd1f4;--text:#241a47;--muted:#5b4c8a;--faint:#9086b0;
-  --accent:#2bc4de;--tint:rgba(43,196,222,.12);--danger:#f0479b;--done:#1fae9c;--blocked:#f0479b;
+  --accent:#2bc4de;--tint:rgba(43,196,222,.12);--danger:#f0479b;--done:#1fae9c;
 }
 [data-theme=unhinged]{
   --bg:#fff0fa;--surface:#fffbd6;--hover:#cbf7ff;--line:#8b27c9;--text:#1b0033;--muted:#7c1fbf;--faint:#9b2fa8;
-  --accent:#ff00a8;--tint:rgba(255,0,168,.12);--danger:#ff0054;--done:#2fbf14;--blocked:#ff0054;
+  --accent:#ff00a8;--tint:rgba(255,0,168,.12);--danger:#ff0054;--done:#2fbf14;
   --font:"Comic Sans MS","Chalkboard SE","Marker Felt",cursive;
 }
 [data-theme=dark]{
@@ -35,13 +35,13 @@
   --bg:#1d1f22;--surface:#2e3238;--hover:#282c30;--line:#3d4249;--text:#eceef1;--muted:#9ca3ab;--faint:#7a818a;
   --accent:#3db2ff;--tint:rgba(61,178,255,.13);--danger:#f87171;
   --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#4ade80;
-  --review:#4ea7fc;--paused:#f2994a;--blocked:#f87171;--canceled:#8d8d98;
+  --dev:#a78bfa;--review:#4ea7fc;--prodtest:#2dd4bf;--canceled:#8d8d98;
 }
 @media (prefers-color-scheme:dark){
   [data-theme=queue],[data-theme=system]{
     color-scheme:dark;--shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05);
     --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#3fbf7f;
-    --review:#4ea7fc;--paused:#f2994a;--blocked:#f2555a;--canceled:#8d8d98;
+    --dev:#a78bfa;--review:#4ea7fc;--prodtest:#2dd4bf;--canceled:#8d8d98;
   }
   [data-theme=queue]{
     --bg:#111113;--surface:#1b1b1f;--hover:#1c1c21;--line:#2a2a30;--text:#e9e9ee;--muted:#8d8d98;--faint:#5f5f6a;
@@ -49,7 +49,7 @@
   }
   [data-theme=system]{
     --bg:#1d1f22;--surface:#2e3238;--hover:#282c30;--line:#3d4249;--text:#eceef1;--muted:#9ca3ab;--faint:#7a818a;
-    --accent:#3db2ff;--tint:rgba(61,178,255,.13);--danger:#f87171;--done:#4ade80;--blocked:#f87171;
+    --accent:#3db2ff;--tint:rgba(61,178,255,.13);--danger:#f87171;--done:#4ade80;
   }
 }
 *{box-sizing:border-box}
@@ -124,7 +124,7 @@ body.sorting li .del{opacity:0;animation:none}
 .clear:hover{color:var(--text);background:var(--hover)}
 .clear.armed{color:var(--danger)}
 
-.menu{position:fixed;z-index:10;width:200px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);animation:pop .12s ease-out}
+.menu{position:fixed;z-index:10;width:224px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);animation:pop .12s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(-3px) scale(.98)}}
 .menu button{display:flex;align-items:center;gap:10px;width:100%;height:30px;padding:0 8px;border-radius:6px;text-align:left}
 .menu button:hover{background:color-mix(in srgb,var(--c) 14%,transparent)}
@@ -178,6 +178,20 @@ footer span{display:flex;align-items:center;gap:4px}
   background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);color:var(--muted);
   font:400 11.5px/1.45 var(--font);font-style:normal;text-align:left;opacity:0;pointer-events:none;transition:opacity .12s}
 .info:hover::after,.info:focus::after{opacity:1}
+#palette{position:fixed;inset:0;z-index:30;display:flex;justify-content:center;align-items:flex-start;padding:48px 12px 12px;background:rgba(0,0,0,.2)}
+#palette .box{display:flex;flex-direction:column;width:min(560px,100%);max-height:calc(100vh - 72px);overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);animation:pop .12s ease-out}
+#paletteTask{align-self:flex-start;max-width:calc(100% - 24px);margin:10px 12px 0;padding:2px 8px;border-radius:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11.5px;color:var(--muted);background:var(--hover)}
+#paletteTask:empty{display:none}
+#paletteInput{height:44px;padding:0 14px;border:0;border-bottom:1px solid var(--line);outline:0;background:none;color:var(--text);font:inherit;font-size:14px;-webkit-user-select:text;user-select:text;caret-color:var(--accent)}
+#paletteNote{padding:8px 14px 0;font-size:12px;color:var(--faint)}
+#paletteNote:empty{display:none}
+#paletteNote.error{color:var(--danger)}
+#paletteItems{overflow:auto;padding:4px}
+#paletteItems button{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border-radius:7px;text-align:left}
+#paletteItems button.on{background:var(--hover)}
+#paletteItems .slot{flex:none;width:14px}
+#paletteItems .detail{flex:none;font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--faint)}
+#paletteItems .label{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -209,6 +223,8 @@ footer span{display:flex;align-items:center;gap:4px}
     <span><kbd>↵</kbd> rename</span>
     <span><kbd>⌘</kbd><kbd>⌫</kbd> delete</span>
     <span><kbd>N</kbd> new</span>
+    <span><kbd>⌘</kbd><kbd>K</kbd> commands</span>
+    <span><kbd>I</kbd> link Linear</span>
   </footer>
 </main>
 
@@ -217,7 +233,7 @@ footer span{display:flex;align-items:center;gap:4px}
     <div class="sheet-head"><b>Settings</b><button class="icon-btn" id="closeSettings" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
     <div class="section-label">Theme</div>
     <div class="themes" id="themes"></div>
-    <div class="section-label">Linear <span class="info" tabindex="0" data-tip="Imports open issues assigned to you. Status changes sync both ways: here on change, from Linear every 2 minutes and when Queue opens. Paused and Blocked stay local. Make a personal API key in Linear's settings; Queue keeps it in the macOS Keychain.">i</span></div>
+    <div class="section-label">Linear <span class="info" tabindex="0" data-tip="Link a task to an issue with ⌘K or I. Linked tasks sync status both ways: here on change, from Linear every 2 minutes and when Queue opens. Make a personal API key in Linear's settings; Queue keeps it in the macOS Keychain.">i</span></div>
     <div class="linear">
       <p id="linearStatus">Not connected.</p>
       <div class="row" id="linearConnect">
@@ -225,7 +241,6 @@ footer span{display:flex;align-items:center;gap:4px}
         <button class="btn" id="saveLinearKey">Connect</button>
       </div>
       <div class="row" id="linearActions" hidden>
-        <button class="btn" id="importLinear">Import my issues</button>
         <button class="link" id="disconnectLinear">Disconnect</button>
       </div>
     </div>
@@ -234,20 +249,33 @@ footer span{display:flex;align-items:center;gap:4px}
       <dt><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Q</kbd></dt><dd>Show or hide Queue from any app</dd>
       <dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd></dt><dd>Pin to the top-right corner, above other apps</dd>
       <dt><kbd>⌃</kbd><kbd>⌘</kbd><kbd>F</kbd></dt><dd>Full screen</dd>
+      <dt><kbd>⌘</kbd><kbd>K</kbd></dt><dd>Commands for the selected task</dd>
+      <dt><kbd>I</kbd></dt><dd>Link the selected task to a Linear issue</dd>
+      <dt><kbd>O</kbd></dt><dd>Open the linked issue in Linear</dd>
       <dt><kbd>⌘</kbd><kbd>,</kbd></dt><dd>Settings</dd>
     </dl>
   </div>
 </div>
 
+<div id="palette" hidden>
+  <div class="box">
+    <div id="paletteTask"></div>
+    <input id="paletteInput" autocomplete="off" spellcheck="false">
+    <div id="paletteNote"></div>
+    <div id="paletteItems"></div>
+  </div>
+</div>
+
 <script>
+// Same statuses as Linear's Engineering team, so linked tasks sync one to one.
 const STATUSES = [
   { id: 'backlog', label: 'Backlog' },
   { id: 'todo', label: 'Todo' },
   { id: 'design', label: 'In Design' },
+  { id: 'dev', label: 'In Dev' },
   { id: 'progress', label: 'In Progress' },
-  { id: 'review', label: 'In Review' },
-  { id: 'paused', label: 'Paused' },
-  { id: 'blocked', label: 'Blocked' },
+  { id: 'review', label: 'Needs Review' },
+  { id: 'prodtest', label: 'Needs Prod Testing' },
   { id: 'done', label: 'Done' },
   { id: 'canceled', label: 'Canceled' },
 ];
@@ -265,10 +293,10 @@ const SHAPES = {
   backlog: RING + ' stroke-dasharray="2.36 2.36"/>',
   todo: RING + '/>',
   design: RING + '/>' + pie(.25),
+  dev: RING + '/>' + pie(.375),
   progress: RING + '/>' + pie(.5),
   review: RING + '/>' + pie(.75),
-  paused: RING + '/><path d="M5.7 4.9v4.2M8.3 4.9v4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
-  blocked: filled('M4.5 7h5'),
+  prodtest: RING + '/>' + pie(.875),
   done: filled('M4.3 7.2l1.8 1.8 3.6-3.9'),
   canceled: filled('M5.1 5.1l3.8 3.8M8.9 5.1l-3.8 3.8'),
 };
@@ -287,10 +315,13 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const isClosed = t => CLOSED.includes(t.status);
 const find = id => tasks.find(t => t.id === id);
-const focusRow = id => document.querySelector(`li[data-id="${CSS.escape(id)}"]`)?.focus();
+const rowOf = id => document.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+const focusRow = id => rowOf(id)?.focus();
 const queueIds = () => tasks.filter(t => !isClosed(t)).map(t => t.id);
 
-let tasks = load(), dragging = null, menu = null, showDone = true;
+let tasks = load(), dragging = null, menu = null, palette = null, showDone = true;
+// Paused and Blocked were retired when statuses started matching Linear's.
+tasks.forEach(t => { if (!LABEL[t.status]) t.status = 'todo'; });
 
 // Native app injects window.__TASKS and a save handler; plain browser falls back to localStorage.
 function load() {
@@ -349,16 +380,18 @@ function renderThemes() {
 function openSettings() { closeMenu(); renderThemes(); $('#settings').hidden = false; }
 function closeSettings() { $('#settings').hidden = true; }
 
-// Linear: same-named states match first, then these aliases, then the state's type.
-const LINEAR_NAME_TO_STATUS = { 'in dev': 'progress', 'needs review': 'review', 'needs prod testing': 'review', duplicate: 'canceled' };
+// Linear: same-named states match first, then these aliases (other teams' names), then the state's type.
+const LINEAR_NAME_TO_STATUS = { 'in review': 'review', duplicate: 'canceled' };
 const LINEAR_TYPE_TO_STATUS = { triage: 'backlog', backlog: 'backlog', unstarted: 'todo', started: 'progress', completed: 'done', canceled: 'canceled', duplicate: 'canceled' };
-// Paused and Blocked have no Linear state, so they stay local.
+// Teams without a status fall back to the nearest name, then any state of the same type.
 const STATUS_TO_LINEAR = {
   backlog: { names: ['Backlog'], type: 'backlog' },
   todo: { names: ['Todo'], type: 'unstarted' },
   design: { names: ['In Design'], type: 'started' },
-  progress: { names: ['In Progress', 'In Dev'], type: 'started' },
-  review: { names: ['In Review', 'Needs Review'], type: 'started' },
+  dev: { names: ['In Dev', 'In Progress'], type: 'started' },
+  progress: { names: ['In Progress'], type: 'started' },
+  review: { names: ['Needs Review', 'In Review'], type: 'started' },
+  prodtest: { names: ['Needs Prod Testing', 'Needs Review', 'In Review'], type: 'started' },
   done: { names: ['Done'], type: 'completed' },
   canceled: { names: ['Canceled'], type: 'canceled' },
 };
@@ -420,30 +453,7 @@ async function connectLinear() {
 async function disconnectLinear() {
   await linearBridge({ action: 'setKey', key: '' }).catch(() => {});
   showLinearConnected(false);
-  showLinearStatus('Not connected. Imported tasks stay, but stop syncing.');
-}
-
-async function importFromLinear() {
-  $('#importLinear').disabled = true;
-  try {
-    const { viewer } = await linear(`query($types: [String!]) { viewer { assignedIssues(first: 100, orderBy: updatedAt,
-      filter: { state: { type: { in: $types } } }) { nodes { id identifier title url team { id } state { id name type } } } } }`,
-      { types: OPEN_LINEAR_TYPES });
-    const linkedIds = new Set(tasks.filter(t => t.linear).map(t => t.linear.id));
-    const newIssues = viewer.assignedIssues.nodes.filter(issue => !linkedIds.has(issue.id));
-    for (const issue of newIssues) {
-      tasks.push({
-        id: uid(), title: issue.title, status: statusForLinearState(issue.state),
-        linear: { id: issue.id, identifier: issue.identifier, url: issue.url, teamId: issue.team.id, stateId: issue.state.id },
-      });
-    }
-    commit();
-    showLinearStatus(newIssues.length ? `Imported ${newIssues.length} issue${newIssues.length === 1 ? '' : 's'} at ${clockTime()}.` : 'Nothing new to import.');
-  } catch (err) {
-    showLinearStatus(`Import failed: ${err.message}`, true);
-  } finally {
-    $('#importLinear').disabled = false;
-  }
+  showLinearStatus('Not connected. Linked tasks stay, but stop syncing.');
 }
 
 async function teamStates(teamId) {
@@ -499,6 +509,149 @@ async function startLinearSync() {
   pullLinearStatuses();
   setInterval(pullLinearStatuses, LINEAR_SYNC_MS);
   addEventListener('focus', pullLinearStatuses);
+}
+
+const ISSUE_FIELDS = 'id identifier title url team { id } state { id name type }';
+const ISSUE_IDENTIFIER = /^[a-z]+-\d+$/i;
+const LINEAR_SEARCH_DEBOUNCE_MS = 200;
+const PLUS = '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+// Empty search lists your open issues; typing searches the whole workspace.
+async function searchLinearIssues(term) {
+  if (!term) {
+    const { viewer } = await linear(`query($types: [String!]) { viewer { assignedIssues(first: 30, orderBy: updatedAt,
+      filter: { state: { type: { in: $types } } }) { nodes { ${ISSUE_FIELDS} } } } }`, { types: OPEN_LINEAR_TYPES });
+    return viewer.assignedIssues.nodes;
+  }
+  if (ISSUE_IDENTIFIER.test(term)) {
+    // Linear answers an unknown identifier with an error, which here just means no match.
+    const { issue } = await linear(`query($id: String!) { issue(id: $id) { ${ISSUE_FIELDS} } }`, { id: term }).catch(() => ({ issue: null }));
+    return issue ? [issue] : [];
+  }
+  const { searchIssues } = await linear(`query($term: String!) { searchIssues(term: $term, first: 20) { nodes { ${ISSUE_FIELDS} } } }`, { term });
+  return searchIssues.nodes;
+}
+function linkTask(t, issue) {
+  t.linear = { id: issue.id, identifier: issue.identifier, url: issue.url, teamId: issue.team.id, stateId: issue.state.id };
+  applyStatus(t, statusForLinearState(issue.state));
+  commit();
+  closePalette();
+  showLinearStatus(`Linked ${issue.identifier} at ${clockTime()}.`);
+}
+async function createLinearIssue(t, team) {
+  settings.linearTeamId = team.id;
+  saveSettings();
+  showPaletteItems([], `Creating the issue in ${team.name}…`);
+  try {
+    const [{ viewer }, states] = await Promise.all([linear('query { viewer { id } }'), teamStates(team.id)]);
+    const state = linearStateForStatus(t.status, states);
+    const { issueCreate } = await linear(`mutation($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { ${ISSUE_FIELDS} } } }`,
+      { input: { teamId: team.id, title: t.title, assigneeId: viewer.id, ...(state && { stateId: state.id }) } });
+    if (!issueCreate.success) throw new Error('Linear rejected the issue');
+    linkTask(t, issueCreate.issue);
+  } catch (err) {
+    showPaletteItems([], `Couldn't create the issue: ${err.message}`, true);
+  }
+}
+const openInLinear = t => window.webkit?.messageHandlers?.open?.postMessage(t.linear.url);
+
+// ⌘K palette: one searchable list for commands, statuses, Linear issues and teams.
+const PALETTE_PLACEHOLDERS = { commands: 'Type a command…', status: 'Change status…', link: 'Search Linear issues by title or ID…', team: 'Create the issue in which team?' };
+function openPalette(taskId, mode = 'commands') {
+  closeMenu();
+  palette = { taskId, mode, items: [], shown: [], selected: 0, searchToken: 0, searchTimer: 0 };
+  $('#palette').hidden = false;
+  setPaletteMode(mode);
+}
+function closePalette(shouldRefocus = true) {
+  if (!palette) return;
+  const { taskId } = palette;
+  clearTimeout(palette.searchTimer);
+  palette = null;
+  $('#palette').hidden = true;
+  if (shouldRefocus && taskId) focusRow(taskId);
+}
+function setPaletteMode(mode) {
+  const t = find(palette.taskId);
+  palette.mode = mode;
+  $('#paletteTask').textContent = t?.title ?? '';
+  $('#paletteInput').value = '';
+  $('#paletteInput').placeholder = PALETTE_PLACEHOLDERS[mode];
+  $('#paletteInput').focus();
+  if (mode === 'commands') showPaletteItems(paletteCommands(t));
+  if (mode === 'status') showPaletteItems(STATUSES.map((s, i) => ({
+    label: s.label, icon: icon(s.id), kbd: String(i + 1), run: () => { closePalette(); setStatus(t.id, s.id); },
+  })));
+  if (mode === 'link') loadLinkItems();
+  if (mode === 'team') loadTeamItems();
+}
+function paletteCommands(t) {
+  const close = () => closePalette(false);
+  const commands = !t ? [] : [
+    { label: 'Change status…', icon: icon(t.status), kbd: 'S', run: () => setPaletteMode('status') },
+    { label: t.linear ? 'Link to a different Linear issue…' : 'Link to Linear issue…', kbd: 'I', run: () => setPaletteMode('link') },
+    ...(t.linear ? [
+      { label: `Open ${t.linear.identifier} in Linear`, kbd: 'O', run: () => { closePalette(); openInLinear(t); } },
+      { label: `Unlink ${t.linear.identifier}`, run: () => { delete t.linear; commit(); closePalette(); } },
+    ] : []),
+    { label: 'Rename', kbd: '↵', run: () => { close(); edit(rowOf(t.id)); } },
+    { label: 'Delete', kbd: '⌘⌫', run: () => { close(); remove(t.id); } },
+  ];
+  return [...commands,
+    { label: 'New task', icon: PLUS, kbd: 'N', run: () => { close(); $('#new').focus(); } },
+    { label: 'Settings', kbd: '⌘,', run: () => { close(); openSettings(); } },
+  ];
+}
+async function loadLinkItems() {
+  const t = find(palette.taskId), token = ++palette.searchToken, term = $('#paletteInput').value.trim();
+  if (!isLinearConnected) return showPaletteItems([{ label: 'Connect Linear in Settings', run: () => { closePalette(false); openSettings(); } }]);
+  const create = { label: `Create new issue “${t.title}”`, icon: PLUS, run: () => setPaletteMode('team') };
+  showPaletteItems([create], 'Searching…');
+  try {
+    const issues = await searchLinearIssues(term);
+    if (palette?.searchToken !== token) return;
+    showPaletteItems([...issues.map(issue => ({
+      label: issue.title, detail: issue.identifier, icon: icon(statusForLinearState(issue.state)), run: () => linkTask(t, issue),
+    })), create], issues.length ? '' : 'No matching issues.');
+  } catch (err) {
+    if (palette?.searchToken === token) showPaletteItems([create], `Search failed: ${err.message}`, true);
+  }
+}
+async function loadTeamItems() {
+  const t = find(palette.taskId);
+  showPaletteItems([], 'Loading teams…');
+  try {
+    const { teams } = await linear('query { teams { nodes { id name key } } }');
+    const isLastTeam = team => team.id === settings.linearTeamId;
+    const sorted = [...teams.nodes].sort((a, b) => isLastTeam(b) - isLastTeam(a));
+    showPaletteItems(sorted.map(team => ({ label: team.name, detail: team.key, run: () => createLinearIssue(t, team) })));
+  } catch (err) {
+    showPaletteItems([], `Couldn't load teams: ${err.message}`, true);
+  }
+}
+function showPaletteItems(items, note = '', isError = false) {
+  if (!palette) return;
+  palette.items = items;
+  palette.selected = 0;
+  $('#paletteNote').textContent = note;
+  $('#paletteNote').classList.toggle('error', isError);
+  renderPalette();
+}
+// Fuzzy match: the typed letters appear in order.
+function matchesTerm(label, term) {
+  let i = 0;
+  for (const c of label.toLowerCase()) if (c === term[i]) i++;
+  return i === term.length;
+}
+function renderPalette() {
+  const term = $('#paletteInput').value.trim().toLowerCase();
+  // Linear already filtered the issue list server-side.
+  palette.shown = palette.mode === 'link' ? palette.items : palette.items.filter(item => matchesTerm(item.label, term));
+  palette.selected = Math.min(palette.selected, Math.max(0, palette.shown.length - 1));
+  $('#paletteItems').innerHTML = palette.shown.map((item, i) => `<button class="${i === palette.selected ? 'on' : ''}" data-index="${i}">
+    ${item.icon ?? '<span class="slot"></span>'}${item.detail ? `<span class="detail">${esc(item.detail)}</span>` : ''}
+    <span class="label">${esc(item.label)}</span>${item.kbd ? `<kbd>${item.kbd}</kbd>` : ''}</button>`).join('');
+  $('#paletteItems .on')?.scrollIntoView({ block: 'nearest' });
 }
 
 const TAGS = ['Now', 'Next'];
@@ -678,7 +831,7 @@ document.addEventListener('click', e => {
   const status = e.target.closest('.status');
   if (status) menu?.id === li.dataset.id ? closeMenu() : openMenu(li.dataset.id, status);
   else if (e.target.closest('.del')) remove(li.dataset.id);
-  else if (e.target.closest('.issue')) window.webkit?.messageHandlers?.open?.postMessage(find(li.dataset.id)?.linear?.url);
+  else if (e.target.closest('.issue')) openInLinear(find(li.dataset.id));
 });
 document.addEventListener('mousedown', e => {
   if (menu && !menu.el.contains(e.target) && !e.target.closest('.status')) closeMenu();
@@ -699,9 +852,35 @@ $('#clearDone').addEventListener('click', e => {
   setTimeout(disarm, 3000);
 });
 
+$('#paletteInput').addEventListener('keydown', e => {
+  e.stopPropagation();
+  const k = e.key;
+  if (k === 'Escape' || (e.metaKey && k === 'k')) closePalette();
+  else if (k === 'ArrowDown' || k === 'ArrowUp') {
+    palette.selected = (palette.selected + (k === 'ArrowDown' ? 1 : -1) + palette.shown.length) % (palette.shown.length || 1);
+    renderPalette();
+  }
+  else if (k === 'Enter' && !e.isComposing) palette.shown[palette.selected]?.run();
+  else if (palette.mode === 'status' && !e.target.value && /^[1-9]$/.test(k)) palette.items[k - 1].run();
+  else return;
+  e.preventDefault();
+});
+$('#paletteInput').addEventListener('input', () => {
+  palette.selected = 0;
+  if (palette.mode !== 'link') return renderPalette();
+  clearTimeout(palette.searchTimer);
+  palette.searchTimer = setTimeout(loadLinkItems, LINEAR_SEARCH_DEBOUNCE_MS);
+});
+$('#paletteItems').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) palette.shown[b.dataset.index]?.run();
+});
+$('#palette').addEventListener('mousedown', e => {
+  if (e.target === e.currentTarget) { e.preventDefault(); closePalette(); }
+});
+
 $('#saveLinearKey').addEventListener('click', connectLinear);
 $('#linearKey').addEventListener('keydown', e => { if (e.key === 'Enter') connectLinear(); });
-$('#importLinear').addEventListener('click', importFromLinear);
 $('#disconnectLinear').addEventListener('click', disconnectLinear);
 $('#openSettings').addEventListener('click', openSettings);
 $('#closeSettings').addEventListener('click', closeSettings);
@@ -720,6 +899,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); closeSettings(); }
     return;
   }
+  if (e.metaKey && e.key === 'k') { e.preventDefault(); return openPalette(document.activeElement?.closest?.('li[data-id]')?.dataset.id); }
   if (menu) {
     if (e.key === 'Escape') closeMenu();
     else if (/^[1-9]$/.test(e.key)) { const id = menu.id; closeMenu(); setStatus(id, STATUSES[e.key - 1].id); }
@@ -741,6 +921,8 @@ document.addEventListener('keydown', e => {
   }
   else if (k === 'Enter') edit(li);
   else if (k === 's') openMenu(id, li.querySelector('.status'));
+  else if (k === 'i') openPalette(id, 'link');
+  else if (k === 'o' && find(id).linear) openInLinear(find(id));
   else if (k === 'Backspace' && e.metaKey) { (rows[i + 1] ?? rows[i - 1])?.focus(); remove(id); }
   else if (k === 'n' || k === '/') $('#new').focus();
   else if (k === 'Escape') li.blur();
