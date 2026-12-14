@@ -224,7 +224,7 @@ footer span{display:flex;align-items:center;gap:4px}
     <span><kbd>⌘</kbd><kbd>⌫</kbd> delete</span>
     <span><kbd>N</kbd> new</span>
     <span><kbd>⌘</kbd><kbd>K</kbd> commands</span>
-    <span><kbd>I</kbd> link Linear</span>
+    <span><kbd>⌃</kbd><kbd>I</kbd> link Linear</span>
   </footer>
 </main>
 
@@ -250,7 +250,8 @@ footer span{display:flex;align-items:center;gap:4px}
       <dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd></dt><dd>Pin to the top-right corner, above other apps</dd>
       <dt><kbd>⌃</kbd><kbd>⌘</kbd><kbd>F</kbd></dt><dd>Full screen</dd>
       <dt><kbd>⌘</kbd><kbd>K</kbd></dt><dd>Commands for the selected task</dd>
-      <dt><kbd>I</kbd></dt><dd>Link the selected task to a Linear issue</dd>
+      <dt><kbd>⌃</kbd><kbd>I</kbd></dt><dd>Link the selected task (or Now) to a Linear issue; I alone works on a selected task</dd>
+      <dt>Right-click</dt><dd>Commands for that task</dd>
       <dt><kbd>O</kbd></dt><dd>Open the linked issue in Linear</dd>
       <dt><kbd>⌘</kbd><kbd>,</kbd></dt><dd>Settings</dd>
     </dl>
@@ -840,6 +841,13 @@ document.addEventListener('dblclick', e => {
   const li = e.target.closest('li[data-id]');
   if (li && !e.target.closest('button')) edit(li);
 });
+document.addEventListener('contextmenu', e => {
+  const li = e.target.closest('li[data-id]');
+  if (!li || e.target.closest('[contenteditable]')) return;
+  e.preventDefault();
+  li.focus();
+  openPalette(li.dataset.id);
+});
 addEventListener('resize', closeMenu);
 addEventListener('scroll', closeMenu);
 
@@ -899,7 +907,11 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); closeSettings(); }
     return;
   }
-  if (e.metaKey && e.key === 'k') { e.preventDefault(); return openPalette(document.activeElement?.closest?.('li[data-id]')?.dataset.id); }
+  const selectedId = document.activeElement?.closest?.('li[data-id]')?.dataset.id;
+  if (e.metaKey && e.key === 'k') { e.preventDefault(); return openPalette(selectedId); }
+  // ⌃I links from anywhere, even mid-typing: the selected task, else the Now task.
+  const linkTargetId = selectedId ?? queueIds()[0];
+  if (e.ctrlKey && e.code === 'KeyI' && linkTargetId) { e.preventDefault(); return openPalette(linkTargetId, 'link'); }
   if (menu) {
     if (e.key === 'Escape') closeMenu();
     else if (/^[1-9]$/.test(e.key)) { const id = menu.id; closeMenu(); setStatus(id, STATUSES[e.key - 1].id); }
@@ -921,7 +933,7 @@ document.addEventListener('keydown', e => {
   }
   else if (k === 'Enter') edit(li);
   else if (k === 's') openMenu(id, li.querySelector('.status'));
-  else if (k === 'i') openPalette(id, 'link');
+  else if (k === 'i' && !e.ctrlKey) openPalette(id, 'link');
   else if (k === 'o' && find(id).linear) openInLinear(find(id));
   else if (k === 'Backspace' && e.metaKey) { (rows[i + 1] ?? rows[i - 1])?.focus(); remove(id); }
   else if (k === 'n' || k === '/') $('#new').focus();
