@@ -159,6 +159,9 @@ footer span{display:flex;align-items:center;gap:4px}
 .shortcuts dt{display:flex;gap:3px}
 .shortcuts dd{margin:0}
 
+.due{flex:none;font-size:11px;font-variant-numeric:tabular-nums;color:var(--faint)}
+.due.today{color:var(--accent)}
+.due.overdue{color:var(--danger)}
 .issue{flex:none;padding:3px 5px;border-radius:5px;font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--faint)}
 .issue:hover{color:var(--accent);background:var(--tint)}
 .linear{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:12.5px}
@@ -224,7 +227,8 @@ footer span{display:flex;align-items:center;gap:4px}
     <span><kbd>⌘</kbd><kbd>⌫</kbd> delete</span>
     <span><kbd>N</kbd> new</span>
     <span><kbd>⌘</kbd><kbd>K</kbd> commands</span>
-    <span><kbd>⌃</kbd><kbd>I</kbd> link Linear</span>
+    <span><kbd>⇧</kbd><kbd>L</kbd> link Linear</span>
+    <span><kbd>⇧</kbd><kbd>D</kbd> due date</span>
   </footer>
 </main>
 
@@ -250,7 +254,8 @@ footer span{display:flex;align-items:center;gap:4px}
       <dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd></dt><dd>Pin to the top-right corner, above other apps</dd>
       <dt><kbd>⌃</kbd><kbd>⌘</kbd><kbd>F</kbd></dt><dd>Full screen</dd>
       <dt><kbd>⌘</kbd><kbd>K</kbd></dt><dd>Commands for the selected task</dd>
-      <dt><kbd>⌃</kbd><kbd>I</kbd></dt><dd>Link the selected task (or Now) to a Linear issue; I alone works on a selected task</dd>
+      <dt><kbd>⇧</kbd><kbd>L</kbd></dt><dd>Link the selected task to a Linear issue (<kbd>⌃</kbd><kbd>I</kbd> works anywhere, on Now if nothing is selected)</dd>
+      <dt><kbd>⇧</kbd><kbd>D</kbd></dt><dd>Set the selected task's due date</dd>
       <dt>Right-click</dt><dd>Commands for that task</dd>
       <dt><kbd>O</kbd></dt><dd>Open the linked issue in Linear</dd>
       <dt><kbd>⌘</kbd><kbd>,</kbd></dt><dd>Settings</dd>
@@ -480,20 +485,27 @@ async function pushLinearStatus(t) {
   }
 }
 
-// Linear only overrides a task whose issue moved there since the last sync, so local-only statuses survive.
+// Linear only overrides what changed there since the last sync, so a local edit isn't undone by a stale value.
 async function pullLinearStatuses() {
   const linked = tasks.filter(t => t.linear);
   if (!isLinearConnected || !linked.length) return;
   try {
-    const { issues } = await linear('query($ids: [ID!]) { issues(first: 250, filter: { id: { in: $ids } }) { nodes { id state { id name type } } } }',
+    const { issues } = await linear('query($ids: [ID!]) { issues(first: 250, filter: { id: { in: $ids } }) { nodes { id dueDate state { id name type } } } }',
       { ids: linked.map(t => t.linear.id) });
     let hasChanges = false;
     for (const issue of issues.nodes) {
       const t = linked.find(task => task.linear.id === issue.id);
-      if (!t || issue.state.id === t.linear.stateId) continue;
-      t.linear.stateId = issue.state.id;
-      applyStatus(t, statusForLinearState(issue.state));
-      hasChanges = true;
+      if (!t) continue;
+      if (issue.state.id !== t.linear.stateId) {
+        t.linear.stateId = issue.state.id;
+        applyStatus(t, statusForLinearState(issue.state));
+        hasChanges = true;
+      }
+      if ((issue.dueDate ?? null) !== (t.linear.dueDate ?? null)) {
+        t.linear.dueDate = issue.dueDate ?? null;
+        assignDueDate(t, t.linear.dueDate);
+        hasChanges = true;
+      }
     }
     if (hasChanges) commit();
     showLinearStatus(`Synced at ${clockTime()}.`);
@@ -512,7 +524,7 @@ async function startLinearSync() {
   addEventListener('focus', pullLinearStatuses);
 }
 
-const ISSUE_FIELDS = 'id identifier title url team { id } state { id name type }';
+const ISSUE_FIELDS = 'id identifier title url dueDate team { id } state { id name type }';
 const ISSUE_IDENTIFIER = /^[a-z]+-\d+$/i;
 const LINEAR_SEARCH_DEBOUNCE_MS = 200;
 const PLUS = '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
@@ -533,8 +545,11 @@ async function searchLinearIssues(term) {
   return searchIssues.nodes;
 }
 function linkTask(t, issue) {
-  t.linear = { id: issue.id, identifier: issue.identifier, url: issue.url, teamId: issue.team.id, stateId: issue.state.id };
+  t.linear = { id: issue.id, identifier: issue.identifier, url: issue.url, teamId: issue.team.id, stateId: issue.state.id, dueDate: issue.dueDate ?? null };
   applyStatus(t, statusForLinearState(issue.state));
+  // The issue's due date wins; a task-only due date is pushed up instead.
+  if (issue.dueDate) assignDueDate(t, issue.dueDate);
+  else if (t.due) pushLinearDueDate(t);
   commit();
   closePalette();
   showLinearStatus(`Linked ${issue.identifier} at ${clockTime()}.`);
@@ -547,17 +562,76 @@ async function createLinearIssue(t, team) {
     const [{ viewer }, states] = await Promise.all([linear('query { viewer { id } }'), teamStates(team.id)]);
     const state = linearStateForStatus(t.status, states);
     const { issueCreate } = await linear(`mutation($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { ${ISSUE_FIELDS} } } }`,
-      { input: { teamId: team.id, title: t.title, assigneeId: viewer.id, ...(state && { stateId: state.id }) } });
+      { input: { teamId: team.id, title: t.title, assigneeId: viewer.id, ...(state && { stateId: state.id }), ...(t.due && { dueDate: t.due }) } });
     if (!issueCreate.success) throw new Error('Linear rejected the issue');
     linkTask(t, issueCreate.issue);
   } catch (err) {
     showPaletteItems([], `Couldn't create the issue: ${err.message}`, true);
   }
 }
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+const isoDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const localDate = iso => { const [year, month, day] = iso.split('-').map(Number); return new Date(year, month - 1, day); };
+const formatDate = (date, options = { month: 'short', day: 'numeric' }) => date.toLocaleDateString([], options);
+const LONG_DATE = { weekday: 'short', month: 'short', day: 'numeric' };
+
+// Typed due dates: 3d, 2w, a weekday (fri), 12/20 or 2026-12-20.
+function parseDueDate(text, today = new Date()) {
+  const term = text.trim().toLowerCase();
+  let match;
+  if ((match = term.match(/^(\d+)\s*([dw])$/))) return addDays(today, match[1] * (match[2] === 'w' ? 7 : 1));
+  if (/^[a-z]{3,}$/.test(term) && WEEKDAYS.includes(term.slice(0, 3))) {
+    return addDays(today, (WEEKDAYS.indexOf(term.slice(0, 3)) - today.getDay() + 7) % 7 || 7);
+  }
+  if ((match = term.match(/^(\d{1,2})\/(\d{1,2})$/))) {
+    const date = new Date(today.getFullYear(), match[1] - 1, match[2]);
+    return date < addDays(today, 0) ? new Date(today.getFullYear() + 1, match[1] - 1, match[2]) : date;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(term)) return localDate(term);
+  return null;
+}
+function dueDateItems(t) {
+  const today = new Date(), weekday = today.getDay();
+  const pick = (label, date) => ({ label: `${label} · ${formatDate(date, LONG_DATE)}`, keywords: label, run: () => { closePalette(); setDueDate(t.id, isoDate(date)); } });
+  return [
+    pick('Today', today),
+    pick('Tomorrow', addDays(today, 1)),
+    pick('Friday', addDays(today, (5 - weekday + 7) % 7)),
+    pick('Next Monday', addDays(today, (1 - weekday + 7) % 7 || 7)),
+    pick('In 2 weeks', addDays(today, 14)),
+    ...(t.due ? [{ label: 'Remove due date', icon: X, run: () => { closePalette(); setDueDate(t.id, null); } }] : []),
+  ];
+}
+function assignDueDate(t, due) {
+  if (due) t.due = due;
+  else delete t.due;
+}
+function setDueDate(id, due) {
+  const t = find(id);
+  if (!t || (t.due ?? null) === due) return;
+  assignDueDate(t, due);
+  commit();
+  if (t.linear) pushLinearDueDate(t);
+}
+async function pushLinearDueDate(t) {
+  if (!isLinearConnected) return;
+  try {
+    const dueDate = t.due ?? null;
+    const { issueUpdate } = await linear('mutation($id: String!, $dueDate: TimelessDate) { issueUpdate(id: $id, input: { dueDate: $dueDate }) { success } }',
+      { id: t.linear.id, dueDate });
+    if (!issueUpdate.success) throw new Error('Linear rejected the update');
+    t.linear.dueDate = dueDate;
+    save();
+    showLinearStatus(`${t.linear.identifier} due date ${dueDate ? `set to ${formatDate(localDate(dueDate))}` : 'removed'} at ${clockTime()}.`);
+  } catch (err) {
+    showLinearStatus(`Couldn't update ${t.linear.identifier}'s due date: ${err.message}`, true);
+  }
+}
 const openInLinear = t => window.webkit?.messageHandlers?.open?.postMessage(t.linear.url);
 
 // ⌘K palette: one searchable list for commands, statuses, Linear issues and teams.
-const PALETTE_PLACEHOLDERS = { commands: 'Type a command…', status: 'Change status…', link: 'Search Linear issues by title or ID…', team: 'Create the issue in which team?' };
+const PALETTE_PLACEHOLDERS = { commands: 'Type a command…', status: 'Change status…', link: 'Search Linear issues by title or ID…', due: 'Due date: tomorrow, 3d, 2w, fri, 12/20…', team: 'Create the issue in which team?' };
 function openPalette(taskId, mode = 'commands') {
   closeMenu();
   palette = { taskId, mode, items: [], shown: [], selected: 0, searchToken: 0, searchTimer: 0 };
@@ -583,6 +657,7 @@ function setPaletteMode(mode) {
   if (mode === 'status') showPaletteItems(STATUSES.map((s, i) => ({
     label: s.label, icon: icon(s.id), kbd: String(i + 1), run: () => { closePalette(); setStatus(t.id, s.id); },
   })));
+  if (mode === 'due') showPaletteItems(dueDateItems(t));
   if (mode === 'link') loadLinkItems();
   if (mode === 'team') loadTeamItems();
 }
@@ -590,7 +665,8 @@ function paletteCommands(t) {
   const close = () => closePalette(false);
   const commands = !t ? [] : [
     { label: 'Change status…', icon: icon(t.status), kbd: 'S', run: () => setPaletteMode('status') },
-    { label: t.linear ? 'Link to a different Linear issue…' : 'Link to Linear issue…', kbd: 'I', run: () => setPaletteMode('link') },
+    { label: t.due ? `Change due date (${formatDate(localDate(t.due))})…` : 'Set due date…', kbd: '⇧D', run: () => setPaletteMode('due') },
+    { label: t.linear ? 'Link to a different Linear issue…' : 'Link to Linear issue…', kbd: '⇧L', run: () => setPaletteMode('link') },
     ...(t.linear ? [
       { label: `Open ${t.linear.identifier} in Linear`, kbd: 'O', run: () => { closePalette(); openInLinear(t); } },
       { label: `Unlink ${t.linear.identifier}`, run: () => { delete t.linear; commit(); closePalette(); } },
@@ -647,12 +723,21 @@ function matchesTerm(label, term) {
 function renderPalette() {
   const term = $('#paletteInput').value.trim().toLowerCase();
   // Linear already filtered the issue list server-side.
-  palette.shown = palette.mode === 'link' ? palette.items : palette.items.filter(item => matchesTerm(item.label, term));
+  palette.shown = palette.mode === 'link' ? palette.items : palette.items.filter(item => matchesTerm(item.keywords ?? item.label, term));
+  const typedDate = palette.mode === 'due' && parseDueDate(term);
+  const { taskId } = palette;
+  if (typedDate) palette.shown.unshift({ label: `Due ${formatDate(typedDate, LONG_DATE)}`, run: () => { closePalette(); setDueDate(taskId, isoDate(typedDate)); } });
   palette.selected = Math.min(palette.selected, Math.max(0, palette.shown.length - 1));
   $('#paletteItems').innerHTML = palette.shown.map((item, i) => `<button class="${i === palette.selected ? 'on' : ''}" data-index="${i}">
     ${item.icon ?? '<span class="slot"></span>'}${item.detail ? `<span class="detail">${esc(item.detail)}</span>` : ''}
     <span class="label">${esc(item.label)}</span>${item.kbd ? `<kbd>${item.kbd}</kbd>` : ''}</button>`).join('');
   $('#paletteItems .on')?.scrollIntoView({ block: 'nearest' });
+}
+
+function dueChip(t) {
+  const today = isoDate(new Date());
+  const urgency = isClosed(t) ? '' : t.due < today ? ' overdue' : t.due === today ? ' today' : '';
+  return `<span class="due${urgency}" title="Due ${formatDate(localDate(t.due), LONG_DATE)}">${formatDate(localDate(t.due))}</span>`;
 }
 
 const TAGS = ['Now', 'Next'];
@@ -663,6 +748,7 @@ function row(t, i) {
     <span class="handle">${queued ? `<span class="num"></span><span class="grip">${GRIP}</span>` : ''}</span>
     <button class="status" tabindex="-1" title="${LABEL[t.status] ?? 'Todo'}">${icon(t.status)}</button>
     <span class="title">${esc(t.title)}</span>
+    ${t.due ? dueChip(t) : ''}
     ${t.linear ? `<button class="issue" tabindex="-1" title="Open in Linear">${esc(t.linear.identifier)}</button>` : ''}
     ${queued ? `<span class="tag${i === 1 ? ' next' : ''}" data-want="${tag}">${tag}</span>` : ''}
     <button class="del" tabindex="-1" title="Delete">${X}</button>
@@ -933,7 +1019,8 @@ document.addEventListener('keydown', e => {
   }
   else if (k === 'Enter') edit(li);
   else if (k === 's') openMenu(id, li.querySelector('.status'));
-  else if (k === 'i' && !e.ctrlKey) openPalette(id, 'link');
+  else if ((k === 'i' && !e.ctrlKey) || k === 'L') openPalette(id, 'link');
+  else if (k === 'D') openPalette(id, 'due');
   else if (k === 'o' && find(id).linear) openInLinear(find(id));
   else if (k === 'Backspace' && e.metaKey) { (rows[i + 1] ?? rows[i - 1])?.focus(); remove(id); }
   else if (k === 'n' || k === '/') $('#new').focus();
