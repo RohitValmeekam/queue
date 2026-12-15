@@ -209,7 +209,7 @@ footer span{display:flex;align-items:center;gap:4px}
   </div>
 
   <div class="bar"><span><b>Queue</b><span class="count" id="queueCount"></span></span>
-    <span class="right"><span id="summary"></span><button class="icon-btn" id="openSettings" title="Settings (⌘,)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 4h4M9 4h3M2 10h2M7 10h5"/><circle cx="7.5" cy="4" r="1.5"/><circle cx="5.5" cy="10" r="1.5"/></svg></button></span></div>
+    <span class="right"><span id="summary"></span><button class="icon-btn" id="importLinear" title="Import a Linear issue"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v7M4 6.5 7 9.5l3-3M2.5 11.5h9"/></svg></button><button class="icon-btn" id="openSettings" title="Settings (⌘,)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 4h4M9 4h3M2 10h2M7 10h5"/><circle cx="7.5" cy="4" r="1.5"/><circle cx="5.5" cy="10" r="1.5"/></svg></button></span></div>
   <ul id="queue"></ul>
 
   <section id="doneSection">
@@ -632,12 +632,19 @@ async function pushLinearDueDate(t) {
 const openInLinear = t => window.webkit?.messageHandlers?.open?.postMessage(t.linear.url);
 
 // ⌘K palette: one searchable list for commands, statuses, Linear issues and teams.
-const PALETTE_PLACEHOLDERS = { commands: 'Type a command…', status: 'Change status…', link: 'Search Linear issues by title or ID…', due: 'Due date: tomorrow, 3d, 2w, fri, 12/20…', team: 'Create the issue in which team?' };
+const PALETTE_PLACEHOLDERS = { commands: 'Type a command…', status: 'Change status…', link: 'Search Linear issues by title or ID…', import: 'Import a Linear issue: search by title or ID…', due: 'Due date: tomorrow, 3d, 2w, fri, 12/20…', team: 'Create the issue in which team?' };
 function openPalette(taskId, mode = 'commands') {
   closeMenu();
   palette = { taskId, mode, items: [], shown: [], selected: 0, searchToken: 0, searchTimer: 0 };
   $('#palette').hidden = false;
   setPaletteMode(mode);
+}
+const isLinearSearch = mode => mode === 'link' || mode === 'import';
+function importLinearIssue(issue) {
+  const t = { id: uid(), title: issue.title, status: 'todo' };
+  tasks.push(t);
+  palette.taskId = t.id;
+  linkTask(t, issue);
 }
 function closePalette(shouldRefocus = true) {
   if (!palette) return;
@@ -659,7 +666,7 @@ function setPaletteMode(mode) {
     label: s.label, icon: icon(s.id), kbd: String(i + 1), run: () => { closePalette(); setStatus(t.id, s.id); },
   })));
   if (mode === 'due') showPaletteItems(dueDateItems(t));
-  if (mode === 'link') loadLinkItems();
+  if (isLinearSearch(mode)) loadLinkItems();
   if (mode === 'team') loadTeamItems();
 }
 function paletteCommands(t) {
@@ -676,6 +683,7 @@ function paletteCommands(t) {
     { label: 'Delete', kbd: '⌘⌫', run: () => { close(); remove(t.id); } },
   ];
   return [...commands,
+    { label: 'Import Linear issue…', run: () => setPaletteMode('import') },
     { label: 'New task', icon: PLUS, kbd: 'N', run: () => { close(); $('#new').focus(); } },
     { label: 'Settings', kbd: '⌘,', run: () => { close(); openSettings(); } },
   ];
@@ -683,16 +691,20 @@ function paletteCommands(t) {
 async function loadLinkItems() {
   const t = find(palette.taskId), token = ++palette.searchToken, term = $('#paletteInput').value.trim();
   if (!isLinearConnected) return showPaletteItems([{ label: 'Connect Linear in Settings', run: () => { closePalette(false); openSettings(); } }]);
-  const create = { label: `Create new issue “${t.title}”`, icon: PLUS, run: () => setPaletteMode('team') };
-  showPaletteItems([create], 'Searching…');
+  // Importing makes a new task, so there is no task to create an issue from, and issues already in Queue are skipped.
+  const isImport = palette.mode === 'import';
+  const extras = isImport ? [] : [{ label: `Create new issue “${t.title}”`, icon: PLUS, run: () => setPaletteMode('team') }];
+  const linkedIds = new Set(tasks.filter(task => task.linear).map(task => task.linear.id));
+  showPaletteItems(extras, 'Searching…');
   try {
-    const issues = await searchLinearIssues(term);
+    const issues = (await searchLinearIssues(term)).filter(issue => !isImport || !linkedIds.has(issue.id));
     if (palette?.searchToken !== token) return;
     showPaletteItems([...issues.map(issue => ({
-      label: issue.title, detail: issue.identifier, icon: icon(statusForLinearState(issue.state)), run: () => linkTask(t, issue),
-    })), create], issues.length ? '' : 'No matching issues.');
+      label: issue.title, detail: issue.identifier, icon: icon(statusForLinearState(issue.state)),
+      run: () => isImport ? importLinearIssue(issue) : linkTask(t, issue),
+    })), ...extras], issues.length ? '' : 'No matching issues.');
   } catch (err) {
-    if (palette?.searchToken === token) showPaletteItems([create], `Search failed: ${err.message}`, true);
+    if (palette?.searchToken === token) showPaletteItems(extras, `Search failed: ${err.message}`, true);
   }
 }
 async function loadTeamItems() {
@@ -724,7 +736,7 @@ function matchesTerm(label, term) {
 function renderPalette() {
   const term = $('#paletteInput').value.trim().toLowerCase();
   // Linear already filtered the issue list server-side.
-  palette.shown = palette.mode === 'link' ? palette.items : palette.items.filter(item => matchesTerm(item.keywords ?? item.label, term));
+  palette.shown = isLinearSearch(palette.mode) ? palette.items : palette.items.filter(item => matchesTerm(item.keywords ?? item.label, term));
   const typedDate = palette.mode === 'due' && parseDueDate(term);
   const { taskId } = palette;
   if (typedDate) palette.shown.unshift({ label: `Due ${formatDate(typedDate, LONG_DATE)}`, run: () => { closePalette(); setDueDate(taskId, isoDate(typedDate)); } });
@@ -981,7 +993,7 @@ $('#paletteInput').addEventListener('keydown', e => {
 });
 $('#paletteInput').addEventListener('input', () => {
   palette.selected = 0;
-  if (palette.mode !== 'link') return renderPalette();
+  if (!isLinearSearch(palette.mode)) return renderPalette();
   clearTimeout(palette.searchTimer);
   palette.searchTimer = setTimeout(loadLinkItems, LINEAR_SEARCH_DEBOUNCE_MS);
 });
@@ -997,6 +1009,7 @@ $('#saveLinearKey').addEventListener('click', connectLinear);
 $('#linearKey').addEventListener('keydown', e => { if (e.key === 'Enter') connectLinear(); });
 $('#disconnectLinear').addEventListener('click', disconnectLinear);
 $('#openSettings').addEventListener('click', openSettings);
+$('#importLinear').addEventListener('click', () => openPalette(null, 'import'));
 $('#closeSettings').addEventListener('click', closeSettings);
 $('#themes').addEventListener('click', e => {
   const card = e.target.closest('.theme');
