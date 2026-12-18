@@ -10,7 +10,7 @@
   color-scheme:light;--font:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;
   --shadow:0 12px 32px rgba(20,20,40,.14),0 1px 3px rgba(20,20,40,.08);
   --backlog:#a0a0aa;--todo:#7e7e89;--design:#c26bdc;--progress:#e0a800;--done:#30a46c;
-  --dev:#8b5cf6;--review:#2f80ed;--prodtest:#0d9488;--canceled:#9a9aa5;
+  --dev:#8b5cf6;--review:#2f80ed;--prodtest:#0d9488;--canceled:#9a9aa5;--paused:#d9822b;
 }
 [data-theme=queue]{
   --bg:#fbfbfc;--surface:#fff;--hover:#f0f0f3;--line:#e6e6eb;--text:#1d1d22;--muted:#6e6e79;--faint:#a3a3ad;
@@ -35,13 +35,13 @@
   --bg:#1d1f22;--surface:#2e3238;--hover:#282c30;--line:#3d4249;--text:#eceef1;--muted:#9ca3ab;--faint:#7a818a;
   --accent:#3db2ff;--tint:rgba(61,178,255,.13);--danger:#f87171;
   --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#4ade80;
-  --dev:#a78bfa;--review:#4ea7fc;--prodtest:#2dd4bf;--canceled:#8d8d98;
+  --dev:#a78bfa;--review:#4ea7fc;--prodtest:#2dd4bf;--canceled:#8d8d98;--paused:#f2994a;
 }
 @media (prefers-color-scheme:dark){
   [data-theme=queue],[data-theme=system]{
     color-scheme:dark;--shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05);
     --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#3fbf7f;
-    --dev:#a78bfa;--review:#4ea7fc;--prodtest:#2dd4bf;--canceled:#8d8d98;
+    --dev:#a78bfa;--review:#4ea7fc;--prodtest:#2dd4bf;--canceled:#8d8d98;--paused:#f2994a;
   }
   [data-theme=queue]{
     --bg:#111113;--surface:#1b1b1f;--hover:#1c1c21;--line:#2a2a30;--text:#e9e9ee;--muted:#8d8d98;--faint:#5f5f6a;
@@ -224,6 +224,7 @@ footer span{display:flex;align-items:center;gap:4px}
     <span>Drag or <kbd>⌥</kbd><kbd>↑</kbd><kbd>↓</kbd> to reorder</span>
     <span><kbd>⇧</kbd><kbd>⌥</kbd><kbd>↑</kbd> to top</span>
     <span><kbd>1</kbd>–<kbd>9</kbd> status</span>
+    <span><kbd>0</kbd> pause</span>
     <span><kbd>↵</kbd> rename</span>
     <span><kbd>⌘</kbd><kbd>⌫</kbd> delete</span>
     <span><kbd>N</kbd> new</span>
@@ -285,9 +286,14 @@ const STATUSES = [
   { id: 'prodtest', label: 'Needs Prod Testing' },
   { id: 'done', label: 'Done' },
   { id: 'canceled', label: 'Canceled' },
+  // Queue-only: Linear has no paused state, so it is never pushed (key 0).
+  { id: 'paused', label: 'Paused' },
 ];
 // Closed statuses leave the queue for the Closed section.
 const CLOSED = ['done', 'canceled'];
+// Keys 1–9 pick the first nine statuses and 0 picks the tenth.
+const statusForKey = key => STATUSES[(Number(key) + 9) % 10];
+const keyForStatusIndex = i => String((i + 1) % 10);
 const LABEL = Object.fromEntries(STATUSES.map(s => [s.id, s.label]));
 
 function pie(f) {
@@ -304,6 +310,7 @@ const SHAPES = {
   progress: RING + '/>' + pie(.5),
   review: RING + '/>' + pie(.75),
   prodtest: RING + '/>' + pie(.875),
+  paused: RING + '/><path d="M5.7 4.9v4.2M8.3 4.9v4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
   done: filled('M4.3 7.2l1.8 1.8 3.6-3.9'),
   canceled: filled('M5.1 5.1l3.8 3.8M8.9 5.1l-3.8 3.8'),
 };
@@ -327,7 +334,7 @@ const focusRow = id => rowOf(id)?.focus();
 const queueIds = () => tasks.filter(t => !isClosed(t)).map(t => t.id);
 
 let tasks = load(), dragging = null, menu = null, palette = null, showDone = true;
-// Paused and Blocked were retired when statuses started matching Linear's.
+// Blocked was retired when statuses started matching Linear's.
 tasks.forEach(t => { if (!LABEL[t.status]) t.status = 'todo'; });
 
 // Native app injects window.__TASKS and a save handler; plain browser falls back to localStorage.
@@ -663,7 +670,7 @@ function setPaletteMode(mode) {
   $('#paletteInput').focus();
   if (mode === 'commands') showPaletteItems(paletteCommands(t));
   if (mode === 'status') showPaletteItems(STATUSES.map((s, i) => ({
-    label: s.label, icon: icon(s.id), kbd: String(i + 1), run: () => { closePalette(); setStatus(t.id, s.id); },
+    label: s.label, icon: icon(s.id), kbd: keyForStatusIndex(i), run: () => { closePalette(); setStatus(t.id, s.id); },
   })));
   if (mode === 'due') showPaletteItems(dueDateItems(t));
   if (isLinearSearch(mode)) loadLinkItems();
@@ -673,6 +680,8 @@ function paletteCommands(t) {
   const close = () => closePalette(false);
   const commands = !t ? [] : [
     { label: 'Change status…', icon: icon(t.status), kbd: 'S', run: () => setPaletteMode('status') },
+    { label: t.status === 'paused' ? `Resume (back to ${LABEL[t.pausedFrom ?? 'todo']})` : 'Pause', icon: icon('paused'), kbd: t.status === 'paused' ? '' : '0',
+      run: () => { closePalette(); togglePause(t.id); } },
     { label: t.due ? `Change due date (${formatDate(localDate(t.due))})…` : 'Set due date…', kbd: '⇧D', run: () => setPaletteMode('due') },
     { label: t.linear ? 'Link to a different Linear issue…' : 'Link to Linear issue…', kbd: '⇧L', run: () => setPaletteMode('link') },
     ...(t.linear ? [
@@ -830,9 +839,17 @@ function remove(id) { tasks = tasks.filter(t => t.id !== id); commit(); }
 function setStatus(id, status) {
   const t = find(id);
   if (!t || t.status === status) return;
+  if (status === 'paused') t.pausedFrom = t.status;
   applyStatus(t, status);
   commit();
   if (t.linear) pushLinearStatus(t);
+}
+function togglePause(id) {
+  const t = find(id);
+  if (t.status !== 'paused') return setStatus(id, 'paused');
+  const resumeStatus = t.pausedFrom ?? 'todo';
+  delete t.pausedFrom;
+  setStatus(id, resumeStatus);
 }
 function applyStatus(t, status) {
   const crossing = isClosed(t) !== CLOSED.includes(status);
@@ -864,7 +881,7 @@ function openMenu(id, anchor) {
   const t = find(id), el = document.createElement('div');
   el.className = 'menu';
   el.innerHTML = STATUSES.map((s, i) =>
-    `<button data-status="${s.id}" style="--c:var(--${s.id})">${icon(s.id)}<span class="label">${s.label}</span>${s.id === t.status ? `<span class="on">${CHECK}</span>` : ''}<kbd>${i + 1}</kbd></button>`).join('');
+    `<button data-status="${s.id}" style="--c:var(--${s.id})">${icon(s.id)}<span class="label">${s.label}</span>${s.id === t.status ? `<span class="on">${CHECK}</span>` : ''}<kbd>${keyForStatusIndex(i)}</kbd></button>`).join('');
   document.body.append(el);
   const r = anchor.getBoundingClientRect();
   const below = r.bottom + 4 + el.offsetHeight <= innerHeight;
@@ -987,7 +1004,7 @@ $('#paletteInput').addEventListener('keydown', e => {
     renderPalette();
   }
   else if (k === 'Enter' && !e.isComposing) palette.shown[palette.selected]?.run();
-  else if (palette.mode === 'status' && !e.target.value && /^[1-9]$/.test(k)) palette.items[k - 1].run();
+  else if (palette.mode === 'status' && !e.target.value && /^[0-9]$/.test(k)) palette.items[(Number(k) + 9) % 10].run();
   else return;
   e.preventDefault();
 });
@@ -1033,7 +1050,7 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.code === 'KeyI' && linkTargetId) { e.preventDefault(); return openPalette(linkTargetId, 'link'); }
   if (menu) {
     if (e.key === 'Escape') closeMenu();
-    else if (/^[1-9]$/.test(e.key)) { const id = menu.id; closeMenu(); setStatus(id, STATUSES[e.key - 1].id); }
+    else if (/^[0-9]$/.test(e.key)) { const id = menu.id; closeMenu(); setStatus(id, statusForKey(e.key).id); }
     else return;
     return e.preventDefault();
   }
@@ -1044,7 +1061,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   const id = li.dataset.id, rows = [...document.querySelectorAll('li[data-id]')], i = rows.indexOf(li);
-  if (/^[1-9]$/.test(k) && !e.metaKey) setStatus(id, STATUSES[k - 1].id);
+  if (/^[0-9]$/.test(k) && !e.metaKey) k === '0' ? togglePause(id) : setStatus(id, statusForKey(k).id);
   else if (k === 'ArrowUp' || k === 'ArrowDown') {
     const d = k === 'ArrowUp' ? -1 : 1;
     if (e.altKey && li.draggable) move(id, e.shiftKey ? (d < 0 ? 0 : Infinity) : queueIds().indexOf(id) + d);
